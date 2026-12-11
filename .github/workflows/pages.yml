@@ -1,0 +1,52 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Те же исключения, что в deploy.yml (Beget): на сайт попадает только статика.
+      - name: Collect site
+        run: |
+          rsync -rlpt \
+            --exclude='.git/' --exclude='.github/' --exclude='.gitignore' --exclude='.gitattributes' \
+            --exclude='.playwright-mcp/' --exclude='.playwright-cli/' --exclude='node_modules/' --exclude='docs/' \
+            --exclude='tests/' --exclude='package.json' --exclude='package-lock.json' \
+            --exclude='README.md' --exclude='CLAUDE.md' \
+            --exclude='cgi-bin/' --exclude='_site/' \
+            ./ _site/
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site/
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5
